@@ -33,7 +33,7 @@ Postgres compartido (`k8s-infra-pocharlies/databases/postgres-shared`). IngressR
 
 ## 5. Cómo se construye aquí
 
-Dos manifiestos planos (`manifest.yaml`, `tesla-control.yaml`). Tokens de Tesla vía ExternalSecret (nunca en el repo). Pin de `grafana:latest` pendiente.
+Dos manifiestos planos (`manifest.yaml`, `tesla-control.yaml`). Todos los Secrets del namespace `teslamate` vía ExternalSecret (nunca en el repo). Pin de `grafana:latest` pendiente.
 
 ## 6. Tests y validaciones
 
@@ -65,9 +65,10 @@ Sin tests; `kustomize build k8s` lo ejecuta el CI estándar.
 3. **Dónde se pegan** — en la UI de TeslaMate, `https://teslamate.lan.e-dani.com/sign_in` (IngressRoute `teslamate-lan`, solo LAN/tailnet/pod CIDR + SSO).
    TeslaMate guarda los tokens en su BD cifrados con `ENCRYPTION_KEY` (Secret `teslamate-secrets`, ExternalSecret desde 1Password): si esa clave cambia, el login falla (valor no medido en cluster).
    Host de la Fleet API en el Deployment: lo fija INFRA-568 (`TESLA_API_HOST`), aún **no** está en `main`.
-4. **Secretos imperativos** (creados a mano desde el x86, nunca en git; `k8s/tesla-control.yaml:5-12`):
-   `tesla-vehicle-proxy-config` (`fleet-key.pem`, `tls-cert.pem`, `tls-key.pem`), `tesla-control-mcp-env` (`TESLA_CLIENT_ID/SECRET`,
-   `TESLA_INITIAL_REFRESH_TOKEN`, `TESLA_MCP_BEARER`), `tesla-control-mcp-tokens` (`tokens.json`). Lo que viene de ExternalSecret es solo `teslamate-secrets`.
+4. **Secretos** — todos vienen de 1Password (vault `k8s-pocharlies`, store `onepassword-connect`) por ExternalSecret:
+   `teslamate-secrets` (`k8s/manifest.yaml`); `tesla-vehicle-proxy-config`, `tesla-control-mcp-env`, `tesla-control-mcp-tokens` y
+   `teslamate-mcp-secrets` (`k8s/tesla-control.yaml`, `creationPolicy: Orphan`). Se cambian en el item de 1Password, no con `kubectl`.
+   `tokens.json` es solo la semilla de un PVC vacío: la app rota su copia en `/state`, así que la del item caduca.
    **No compartir el refresh token** entre TeslaMate y `tesla-control-mcp`: el refresh rota y se invalidarían mutuamente. Cada uno lleva el suyo.
    Las rutas públicas de `tm.e-dani.com` (clave pública Tesla y `/sign_in/callback`, dominio partner) no se tocan al reautenticar, y siguen públicas tras INFRA-570: solo la catch-all (la UI) quedó detrás de `sso-chain`.
 5. **Verificar** (comando de C1, INFRA-488):

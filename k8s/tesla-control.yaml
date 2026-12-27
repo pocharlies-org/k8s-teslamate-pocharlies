@@ -4,13 +4,11 @@
 # private key) + tesla-control-mcp (FastMCP bearer-auth'd HTTP API that talks
 # to the proxy with the OAuth tokens).
 #
-# Secrets are IMPERATIVE (created from the x86 originals, never in git):
-#   tesla-vehicle-proxy-config  fleet-key.pem + tls-{cert,key}.pem
-#   tesla-control-mcp-env       TESLA_CLIENT_ID/SECRET, TESLA_INITIAL_REFRESH_TOKEN,
-#                               TESLA_MCP_BEARER
-#   tesla-control-mcp-tokens    tokens.json seed (live refresh token state)
-# Improvement parked: source fleet-key via ExternalSecret from Vault
-# secret/infra/tesla/fleet-api (needs the Vault property name confirmed).
+# Secrets come from 1Password (vault k8s-pocharlies) through the ExternalSecrets
+# below; one item per Secret, named teslamate-<secret> (teslamate-mcp-secrets
+# keeps its own name). Orphan + Retain: deleting an ExternalSecret never deletes
+# the Secret. tokens.json is only the seed for an empty PVC; the app rotates its
+# own copy in /state and never writes the Secret.
 #
 # The mcp talks to the proxy via the in-cluster Service name
 # `tesla-vehicle-proxy` — same hostname as the old docker network alias, and
@@ -161,3 +159,86 @@ spec:
   selector: { app: tesla-control-mcp }
   ports:
     - { name: http, port: 8888, targetPort: 8888 }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tesla-vehicle-proxy-config
+  namespace: teslamate
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: onepassword-connect
+    kind: ClusterSecretStore
+  target:
+    name: tesla-vehicle-proxy-config
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+  data:
+    - secretKey: fleet-key.pem
+      remoteRef: { key: teslamate-tesla-vehicle-proxy-config, property: fleet-key.pem }
+    - secretKey: tls-cert.pem
+      remoteRef: { key: teslamate-tesla-vehicle-proxy-config, property: tls-cert.pem }
+    - secretKey: tls-key.pem
+      remoteRef: { key: teslamate-tesla-vehicle-proxy-config, property: tls-key.pem }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tesla-control-mcp-env
+  namespace: teslamate
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: onepassword-connect
+    kind: ClusterSecretStore
+  target:
+    name: tesla-control-mcp-env
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+  data:
+    - secretKey: TESLA_CLIENT_ID
+      remoteRef: { key: teslamate-tesla-control-mcp-env, property: TESLA_CLIENT_ID }
+    - secretKey: TESLA_CLIENT_SECRET
+      remoteRef: { key: teslamate-tesla-control-mcp-env, property: TESLA_CLIENT_SECRET }
+    - secretKey: TESLA_INITIAL_REFRESH_TOKEN
+      remoteRef: { key: teslamate-tesla-control-mcp-env, property: TESLA_INITIAL_REFRESH_TOKEN }
+    - secretKey: TESLA_MCP_BEARER
+      remoteRef: { key: teslamate-tesla-control-mcp-env, property: TESLA_MCP_BEARER }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tesla-control-mcp-tokens
+  namespace: teslamate
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: onepassword-connect
+    kind: ClusterSecretStore
+  target:
+    name: tesla-control-mcp-tokens
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+  data:
+    - secretKey: tokens.json
+      remoteRef: { key: teslamate-tesla-control-mcp-tokens, property: tokens.json }
+# Consumed by the teslamate-mcp Deployment (repo k8s-teslamate-mcp-pocharlies).
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: teslamate-mcp-secrets
+  namespace: teslamate
+spec:
+  refreshInterval: 24h
+  secretStoreRef:
+    name: onepassword-connect
+    kind: ClusterSecretStore
+  target:
+    name: teslamate-mcp-secrets
+    creationPolicy: Orphan
+    deletionPolicy: Retain
+  data:
+    - secretKey: AUTH_TOKEN
+      remoteRef: { key: teslamate-mcp-secrets, property: AUTH_TOKEN }
