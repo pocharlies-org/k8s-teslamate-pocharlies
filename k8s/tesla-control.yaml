@@ -118,7 +118,7 @@ spec:
             - { name: seed, mountPath: /seed, readOnly: true }
       containers:
         - name: mcp
-          image: harbor.e-dani.com/homelab/tesla-control-mcp:20260610-1
+          image: harbor.e-dani.com/homelab/tesla-control-mcp:v0.1.1@sha256:dbc245036c7fc2e729cd601bceec1a25ac283e675b68a467b8d05fb4d0a701f2
           env:
             - { name: FLEET_API_URL, value: "https://fleet-api.prd.eu.vn.cloud.tesla.com" }
             - { name: PROXY_URL, value: "https://tesla-vehicle-proxy:4443" }
