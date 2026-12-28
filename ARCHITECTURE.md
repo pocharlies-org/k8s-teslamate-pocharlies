@@ -65,9 +65,9 @@ Sin tests; `kustomize build k8s` lo ejecuta el CI estándar.
 3. **Dónde se pegan** — en la UI de TeslaMate, `https://teslamate.lan.e-dani.com/sign_in` (IngressRoute `teslamate-lan`, solo LAN/tailnet/pod CIDR + SSO).
    TeslaMate guarda los tokens en su BD cifrados con `ENCRYPTION_KEY` (Secret `teslamate-secrets`, ExternalSecret desde 1Password): si esa clave cambia, el login falla (valor no medido en cluster).
    Host de la Fleet API en el Deployment: lo fija INFRA-568 (`TESLA_API_HOST`), aún **no** está en `main`.
-4. **Secretos** — todos vienen de 1Password (vault `k8s-pocharlies`, store `onepassword-connect`) por ExternalSecret:
-   `teslamate-secrets` (`k8s/manifest.yaml`); `tesla-vehicle-proxy-config`, `tesla-control-mcp-env`, `tesla-control-mcp-tokens` y
-   `teslamate-mcp-secrets` (`k8s/tesla-control.yaml`, `creationPolicy: Orphan`). Se cambian en el item de 1Password, no con `kubectl`.
+4. **Secretos** — todos vienen de 1Password por ExternalSecret:
+   `teslamate-secrets` (`k8s/manifest.yaml`, store `onepassword`); `tesla-vehicle-proxy-config`, `tesla-control-mcp-env`, `tesla-control-mcp-tokens` y
+   `teslamate-mcp-secrets` (`k8s/tesla-control.yaml`, vault `k8s-pocharlies`, store `onepassword-connect`, `creationPolicy: Orphan`). Se cambian en el item de 1Password, no con `kubectl`.
    `tokens.json` es solo la semilla de un PVC vacío: la app rota su copia en `/state`, así que la del item caduca.
    **No compartir el refresh token** entre TeslaMate y `tesla-control-mcp`: el refresh rota y se invalidarían mutuamente. Cada uno lleva el suyo.
    Las rutas públicas de `tm.e-dani.com` (clave pública Tesla y `/sign_in/callback`, dominio partner) no se tocan al reautenticar, y siguen públicas tras INFRA-570: solo la catch-all (la UI) quedó detrás de `sso-chain`.
